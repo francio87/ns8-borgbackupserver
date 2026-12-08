@@ -26,10 +26,12 @@ agent.set_route(
         "instance": os.environ["MODULE_ID"],
         "url": f"http://127.0.0.1:{os.environ['TCP_PORT']}",
         "host": os.environ["BBS_FQDN"],
-        "lets_encrypt": os.environ.get("BBS_LETS_ENCRYPT", "false") == "true",
+        # DNS still points to the old node: a failed certificate request would fail the move
+        "lets_encrypt": False,
         "http2https": True,
     }
 )
+agent.set_env("BBS_LETS_ENCRYPT", "false")
 agent.assert_exp(
     agent.add_public_service(
         os.environ["MODULE_ID"],

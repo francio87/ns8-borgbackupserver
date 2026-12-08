@@ -10,7 +10,8 @@ response = agent.tasks.run(
     action="configure-module",
     data={
         "fqdn": os.environ["BBS_FQDN"],
-        "lets_encrypt": os.environ["BBS_LETS_ENCRYPT"].lower() == "true",
+        # DNS may still point to the old server: a failed certificate request would fail the restore
+        "lets_encrypt": False,
         "ssh_port": int(os.environ["BBS_SSH_PORT"]),
     },
 )
