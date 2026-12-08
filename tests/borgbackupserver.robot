@@ -4,6 +4,7 @@ Library    SSHLibrary
 *** Variables ***
 ${ADMIN_USER}    admin
 ${ADMIN_PASSWORD}    Nethesis,1234
+${SCENARIO}    install
 ${module_id}    ${EMPTY}
 ${clone_id}    ${EMPTY}
 # Characters that would break shell, env-file or SQL quoting
@@ -26,7 +27,14 @@ BBS web interface should respond
 
 *** Test Cases ***
 Check if Borg Backup Server is installed correctly
-    ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
+    ${url} =    Set Variable    ${IMAGE_URL}
+    IF    '${SCENARIO}' == 'update'
+        Put File    ${CURDIR}/stable-image-url.sh    /tmp/stable-image-url.sh    mode=0755
+        ${url}  ${rc} =    Execute Command    /tmp/stable-image-url.sh ${IMAGE_URL}
+        ...    return_rc=True
+        Should Be Equal As Integers    ${rc}  0
+    END
+    ${output}  ${rc} =    Execute Command    add-module ${url} 1
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     &{output} =    Evaluate    ${output}
@@ -84,6 +92,19 @@ Check if the admin password is set without leaking it
 
 Check if the configuration can be saved without the admin password
     ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data '{"fqdn":"bbs.example.test","lets_encrypt":false,"ssh_port":2222}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
+Check if the module survives the update
+    Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
+    ${rc} =    Execute Command    api-cli run update-module --data '{"module_url":"${IMAGE_URL}","instances":["${module_id}"],"force":true}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${output} =    Execute Command    api-cli run module/${module_id}/get-configuration
+    Should Contain    ${output}    "fqdn": "bbs.example.test"
+    Should Contain    ${output}    "ssh_port": 2222
+    Should Contain    ${output}    "admin_password_initialized": true
+    ${rc} =    Execute Command    printf '%s' '${BBS_ADMIN_PASSWORD}' | /tmp/check-admin-password.sh ${module_id}
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
 
