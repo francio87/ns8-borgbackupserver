@@ -4,6 +4,9 @@
 [Unit]
 Description=Borg Backup Server
 After=network-online.target
+# Any ordering makes "isolate transfer-state.target" wait for this stop, so the
+# clone's final rsync never copies MariaDB while it is still shutting down
+Before=transfer-state.target
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
@@ -29,7 +32,9 @@ ExecStart=/usr/bin/podman run \
     --env=SSH_PORT=${BBS_SSH_PORT} \
     ${BORGBACKUPSERVER_IMAGE}
 ExecStartPost=runagent configure-bbs-settings
-ExecStop=/usr/bin/podman stop --ignore --cidfile %t/bbs.ctr-id -t 10
+# The entrypoint stops MariaDB and ClickHouse in order; upstream allows 90s for it
+TimeoutStopSec=120
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/bbs.ctr-id -t 90
 ExecStopPost=/usr/bin/podman rm --ignore --force --cidfile %t/bbs.ctr-id
 PIDFile=%t/bbs.pid
 Type=forking
